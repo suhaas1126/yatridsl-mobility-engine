@@ -1,0 +1,15 @@
+{
+  "name": "yatridsl-mobility-engine",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Declarative YAML-to-Code Mobility DSL Compiler and Pure Functional Ride-Booking Engine (Beckn/ONDC, Rentals, OneWay, Redis KV Layer)",
+  "scripts": {
+    "generate": "node src/dsl/cli.ts",
+    "start": "node src/main.ts",
+    "test": "node --test test/yatridsl.test.ts",
+    "benchmark": "node test/benchmark.ts"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

@@ -1,0 +1,115 @@
+# YatriDSL Specification (inspired by NammaDSL)
+# Compiles to strongly-typed FP domain models, validators, SQL schema/queries, and Beckn/ONDC routes.
+
+service:
+  name: yatridsl-mobility-engine
+  version: 1.0.0
+  protocol: beckn-ondc-1.1
+  defaultCity: bengaluru
+
+enums:
+  RideVariant:
+    - ONE_WAY
+    - RENTAL
+    - INTERCITY
+  VehicleTier:
+    - AUTO
+    - MINI
+    - SEDAN
+    - XL
+  BookingStatus:
+    - REQUESTED
+    - DRIVER_ASSIGNED
+    - ARRIVING
+    - IN_PROGRESS
+    - COMPLETED
+    - CANCELLED
+
+entities:
+  Rider:
+    table: riders
+    fields:
+      id: uuid!pk
+      name: string!
+      phone: string!unique
+      cityCode: string!
+      createdAt: timestamp!
+  Driver:
+    table: drivers
+    fields:
+      id: uuid!pk
+      name: string!
+      vehicleTier: VehicleTier!
+      plateNumber: string!unique
+      cityCode: string!
+      rating: float!
+      isAvailable: boolean!
+      lat: float!
+      lng: float!
+  Booking:
+    table: bookings
+    indexes:
+      - idx_bookings_rider_status(riderId, status)
+      - idx_bookings_city_created(cityCode, createdAt)
+      - idx_bookings_idempotency(idempotencyKey)
+    fields:
+      id: uuid!pk
+      idempotencyKey: string!unique
+      riderId: uuid!fk(riders.id)
+      driverId: uuid?fk(drivers.id)
+      cityCode: string!
+      variant: RideVariant!
+      vehicleTier: VehicleTier!
+      status: BookingStatus!
+      pickupLat: float!
+      pickupLng: float!
+      dropLat: float?
+      dropLng: float?
+      rentalHours: int?
+      estimatedFarePaise: int!
+      finalFarePaise: int?
+      otpCode: string!
+      createdAt: timestamp!
+      updatedAt: timestamp!
+  FareAudit:
+    table: fare_audits
+    fields:
+      id: uuid!pk
+      bookingId: uuid!fk(bookings.id)
+      basePaise: int!
+      distancePaise: int!
+      timePaise: int!
+      surgeBps: int!
+      totalPaise: int!
+      createdAt: timestamp!
+
+endpoints:
+  searchRides:
+    method: POST
+    path: /beckn/search
+    request: BecknSearchInput
+    response: BecknCatalogResponse
+    cacheTtlSec: 30
+  createBooking:
+    method: POST
+    path: /api/v1/bookings
+    request: CreateBookingInput
+    response: Booking
+    idempotent: true
+  getBooking:
+    method: GET
+    path: /api/v1/bookings/:id
+    response: Booking
+    cacheReadAsideTtlSec: 120
+  transitionBooking:
+    method: POST
+    path: /api/v1/bookings/:id/transition
+    request: TransitionBookingInput
+    response: Booking
+    cacheWriteThrough: true
+  quoteRental:
+    method: POST
+    path: /api/v1/rentals/quote
+    request: RentalQuoteInput
+    response: FareBreakdown
+    cacheTtlSec: 60
